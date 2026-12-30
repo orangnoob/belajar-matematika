@@ -42,7 +42,7 @@ jobs:
       - name: Set app version
         shell: bash
         run: |
-          VERSION_NAME="1.0.0"
+          VERSION_NAME="1.1.0"
           VERSION_CODE=$((GITHUB_RUN_NUMBER + 1))
 
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
