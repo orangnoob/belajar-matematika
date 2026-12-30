@@ -1,6 +1,10 @@
-name: Android Build
+name: Android Build and Release
 on:
   push:
+    branches:
+      - main
+    tags:
+      - 'v*'
     paths:
       - "app/**"
       - "*.gradle.kts"
@@ -9,11 +13,16 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: mathpath-android-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -23,26 +32,49 @@ jobs:
           gradle-version: "8.9"
       - name: Read app version
         id: version
+        shell: bash
         run: |
           VERSION_NAME=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
+          if [ -z "$VERSION_NAME" ]; then
+            echo "Unable to read versionName from app/build.gradle.kts"
+            exit 1
+          fi
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            TAG_VERSION="${GITHUB_REF_NAME#v}"
+            if [ "$TAG_VERSION" != "$VERSION_NAME" ]; then
+              echo "Tag version ($TAG_VERSION) does not match app version ($VERSION_NAME)"
+              exit 1
+            fi
+            APK_NAME="MathPath-$VERSION_NAME.apk"
+          else
+            APK_NAME="MathPath-$VERSION_NAME-preview-$GITHUB_RUN_NUMBER.apk"
+          fi
           echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
-          echo "tag_name=v$VERSION_NAME-build.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=$APK_NAME" >> "$GITHUB_OUTPUT"
       - name: Build debug APK
-        run: gradle assembleDebug
-      - name: Prepare APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk "MathPath-v${{ steps.version.outputs.version_name }}.apk"
+        run: gradle --no-daemon clean assembleDebug
+      - name: Verify and name APK
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          cp "$APK" "${{ steps.version.outputs.apk_name }}"
+          sha256sum "${{ steps.version.outputs.apk_name }}"
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: mathpath-debug-apk
-          path: MathPath-v${{ steps.version.outputs.version_name }}.apk
+          name: MathPath-${{ steps.version.outputs.version_name }}-APK
+          path: ${{ steps.version.outputs.apk_name }}
           if-no-files-found: error
-      - name: Create GitHub Release
+          retention-days: 30
+      - name: Publish versioned GitHub Release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.version.outputs.tag_name }}
-          name: MathPath v${{ steps.version.outputs.version_name }} (Build ${{ github.run_number }})
+          tag_name: ${{ github.ref_name }}
           target_commitish: ${{ github.sha }}
+          name: MathPath ${{ steps.version.outputs.version_name }}
+          prerelease: false
+          make_latest: true
           generate_release_notes: true
-          files: MathPath-v${{ steps.version.outputs.version_name }}.apk
+          files: ${{ steps.version.outputs.apk_name }}
           fail_on_unmatched_files: true
