@@ -9,11 +9,14 @@ android {
         applicationId = "id.orangnoob.mathpath"
         minSdk = 23
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = providers.gradleProperty("VERSION_CODE").orElse("1").get().toInt()
+        versionName = providers.gradleProperty("VERSION_NAME").orElse("1.0.0").get()
     }
     buildTypes {
         release {
+            // Temporary debug signing for installable preview distribution.
+            // Replace with a private production keystore before Play Store publication.
+            signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
