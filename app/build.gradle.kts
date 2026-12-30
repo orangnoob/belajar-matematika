@@ -10,7 +10,7 @@ android {
         minSdk = 23
         targetSdk = 35
         versionCode = providers.gradleProperty("VERSION_CODE").orElse("1").get().toInt()
-        versionName = providers.gradleProperty("VERSION_NAME").orElse("1.0.0").get()
+        versionName = providers.gradleProperty("VERSION_NAME").orElse("1.1.0").get()
     }
     buildTypes {
         release {
