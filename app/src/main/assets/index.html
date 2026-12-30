@@ -453,6 +453,7 @@ h1,h2,h3{font-family:var(--font-d);letter-spacing:-.02em;line-height:1.15}
   .mobile-nav button .ic{width:21px;height:21px}
   .mobile-nav button.on{color:var(--primary);background:var(--primary-tint)}
   .mobile-nav button:active{transform:scale(.96)}
+  .quick-fab[hidden]{display:none}
   .quick-fab{
     position:fixed;display:flex;align-items:center;justify-content:center;gap:9px;
     right:16px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:54;
@@ -769,7 +770,7 @@ function updateChrome(){
     const on=isOn(id);
     return `<button class="nav-btn ${on?'on':''}" data-action="nav" data-view="${id}" ${on?'aria-current="page"':''}>${ic(icon)}${label}</button>`}).join('');
   $('#mobile-nav [data-view]').forEach(btn=>{
-    const on=isOn(btn.dataset.view);
+    const on=isOn(btn.dataset.view)||(btn.dataset.action==='drawer'&&R.view==='rumus');
     btn.classList.toggle('on',on);
     if(on)btn.setAttribute('aria-current','page');else btn.removeAttribute('aria-current');
   });
